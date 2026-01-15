@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import http2 from 'node:http2';
 import process from 'node:process';
 import { Readable } from 'node:stream';
@@ -602,6 +603,40 @@ export function getUniqueName(baseName, exists, { nameBuilder = null, maxTries =
         i++;
     }
     return null;
+}
+
+/**
+ * Checks if a file exists at the given path.
+ * @param {string} filePath - The full path to the file.
+ * @returns {Promise<boolean>} True if the file exists, false otherwise.
+ */
+export async function fileExists(filePath) {
+    try {
+        await fsp.access(filePath);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Generates a unique filename by appending (1), (2), etc. if a conflict is found.
+ * @param {string} directory - The directory where the file will be saved.
+ * @param {string} originalFilename - The original desired filename.
+ * @returns {Promise<string>} A unique filename.
+ */
+export async function getUniqueFilename(directory, originalFilename) {
+    const fileExtension = path.extname(originalFilename);
+    const baseName = path.basename(originalFilename, fileExtension);
+
+    const dirContent = await fsp.readdir(directory);
+    const existingFiles = new Set(dirContent);
+
+    const uniqueBaseName = getUniqueName(baseName, (name) => {
+        return existingFiles.has(`${name}${fileExtension}`);
+    });
+
+    return `${uniqueBaseName}${fileExtension}`;
 }
 
 /**
